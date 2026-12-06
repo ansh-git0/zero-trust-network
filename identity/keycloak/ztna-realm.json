@@ -1,0 +1,47 @@
+{
+  "realm": "ztna",
+  "enabled": true,
+  "displayName": "Zero-Trust Network (lab)",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "roles": {
+    "realm": [
+      { "name": "employee",  "description": "Can use the employee portal" },
+      { "name": "developer", "description": "Can use the developer API" },
+      { "name": "admin",     "description": "Can use the admin panel" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ztna-cli",
+      "name": "ZTNA lab client (password grant, for curl tests)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "fullScopeAllowed": true
+    }
+  ],
+  "users": [
+    {
+      "username": "alice", "enabled": true, "emailVerified": true,
+      "firstName": "Alice", "lastName": "Employee", "email": "alice@ztna.lab",
+      "credentials": [ { "type": "password", "value": "alice-pass", "temporary": false } ],
+      "realmRoles": [ "employee" ]
+    },
+    {
+      "username": "dave", "enabled": true, "emailVerified": true,
+      "firstName": "Dave", "lastName": "Developer", "email": "dave@ztna.lab",
+      "credentials": [ { "type": "password", "value": "dave-pass", "temporary": false } ],
+      "realmRoles": [ "employee", "developer" ]
+    },
+    {
+      "username": "adam", "enabled": true, "emailVerified": true,
+      "firstName": "Adam", "lastName": "Admin", "email": "adam@ztna.lab",
+      "credentials": [ { "type": "password", "value": "adam-pass", "temporary": false } ],
+      "realmRoles": [ "employee", "admin" ]
+    }
+  ]
+}
