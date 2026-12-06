@@ -1,0 +1,11 @@
+<group name="nginx_zt,">
+  <rule id="100101" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="http_status">^403$</field>
+    <description>NGINX ZT gateway: request denied (HTTP 403) by auth_request gate</description>
+  </rule>
+  <rule id="100102" level="12" frequency="5" timeframe="60">
+    <if_matched_sid>100101</if_matched_sid>
+    <description>Multiple NGINX ZT gateway denials (403) within 60 seconds - possible scanning or brute force</description>
+  </rule>
+</group>
