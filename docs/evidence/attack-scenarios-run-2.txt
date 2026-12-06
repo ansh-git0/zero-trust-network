@@ -1,0 +1,54 @@
+=== Setup ===
+  got tokens for alice, dave, adam; lab devices reset to their seeded posture
+
+=== Control: legitimate access still works ===
+  [PASS] alice (employee) -> employee portal -> HTTP 200 (policy_allow)
+  [PASS] dave (developer) -> developer API -> HTTP 200 (policy_allow)
+  [PASS] adam (admin) -> admin panel -> HTTP 200 (policy_allow)
+
+=== Scenario 1: Employee -> Admin Panel access ===
+Expected: policy denial based on role.
+  [PASS] alice (employee) -> admin panel -> HTTP 403 (role_not_permitted)
+
+=== Scenario 2: Developer -> restricted DB/SSH access ===
+Expected: denial.
+  [PASS] dave (developer) -> /developer/db/query -> HTTP 403 (restricted_resource)
+  [PASS] dave (developer) -> /developer/ssh/session -> HTTP 403 (restricted_resource)
+  [PASS] developer-api container has no network path to postgres: socket.gaierror: [Errno -3] Temporary failure in name resolution
+
+=== Scenario 3: Simulated compromised device (posture change) ===
+Expected: increased risk, changed access.
+  [PASS] alice on healthy laptop-alice-01 -> employee portal (before) -> HTTP 200 (policy_allow)
+  (laptop-alice-01 flagged compromised in device-registry)
+  [PASS] alice on compromised laptop-alice-01 -> employee portal (after) -> HTTP 403 (high_risk_device:device_compromised)
+  [PASS] alice after laptop-alice-01 is cleaned -> employee portal -> HTTP 200 (policy_allow)
+
+=== Scenario 4: Lateral movement between isolated services ===
+Expected: network-level blocking.
+  [PASS] employee-portal cannot reach admin-panel (network-level block, not app-level): socket.gaierror: [Errno -3] Temporary failure in name resolution
+
+=== Scenario 5: Valid credentials from untrusted/high-risk device ===
+Expected: step-up MFA or denial.
+  [PASS] alice, valid token, unregistered device -> HTTP 403 (high_risk_device:unregistered_device)
+  [PASS] alice, valid token, no device id at all -> HTTP 403 (high_risk_device:no_device_id)
+  [PASS] alice, valid token, on dave's laptop -> HTTP 403 (high_risk_device:device_owner_mismatch)
+  [PASS] dave on unpatched laptop-dave-02 -> developer API (step-up MFA) -> HTTP 401 (step_up_mfa_required)
+  [PASS] step-up challenge returned to client: www-authenticate: Bearer error="insufficient_user_authentication", acr_values="2"
+
+=== Scenario 6: Privilege escalation via resource outside role ===
+Expected: OPA denial.
+  [PASS] dave (developer) -> admin panel -> HTTP 403 (role_not_permitted)
+  [PASS] adam (admin) -> developer API (least privilege) -> HTTP 403 (role_not_permitted)
+  [PASS] alice sends forged X-User-Role: admin header -> HTTP 403 (role_not_permitted)
+  [PASS] alice path traversal /employee/../admin/ -> HTTP 403 (role_not_permitted)
+
+=== Scenario 7: Malformed / tampered / forged tokens ===
+Expected: authentication failure (401).
+  [PASS] no token at all -> HTTP 401 (token_missing)
+  [PASS] garbage token -> HTTP 401 (token_malformed)
+  [PASS] wrong scheme (Basic) -> HTTP 401 (token_malformed)
+  [PASS] alice's token with roles edited to admin (signature kept) -> HTTP 401 (token_bad_signature)
+  [PASS] alg=none token (signature stripped) -> HTTP 401 (token_bad_alg)
+  (expired-token check skipped; run with SLOW=1 to wait out the 5-minute token lifespan)
+
+=== Summary: 25 passed, 0 failed ===
