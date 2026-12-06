@@ -1,11 +1,89 @@
+<!--
+  Local rules for the ZT gateway. Install on the Wazuh manager as
+  /var/ossec/etc/rules/zt_gateway_rules.xml and restart the manager.
+  Source: gateway/logs/access.log (one JSON object per request), read by the
+  Wazuh agent on the VM.
+
+  authorization-api's reason for every 401/403 is logged as authz_reason, so
+  each kind of attack gets its own rule. Rule order matters: Wazuh tries
+  these top to bottom and the first match wins, so the specific reasons come
+  before the generic 401/403 catch-alls. The burst rules (100102, 100104)
+  count everything in the zt_deny / zt_authfail groups, so specific and
+  generic alerts both add to the count; they must be defined after the rules
+  they count.
+
+  Tested with wazuh-logtest on wazuh-manager 4.9.2.
+-->
 <group name="nginx_zt,">
+
+  <!-- ===== 403: authenticated, but policy said no ===== -->
+  <rule id="100107" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="http_status">^403$</field>
+    <field name="authz_reason">device_compromised</field>
+    <description>NGINX ZT gateway: access attempt from COMPROMISED device $(device_id) by $(user)</description>
+    <group>zt_deny,</group>
+  </rule>
+  <rule id="100106" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="http_status">^403$</field>
+    <field name="authz_reason">^high_risk_device</field>
+    <description>NGINX ZT gateway: access denied from untrusted/high-risk device $(device_id) ($(authz_reason)) for $(user)</description>
+    <group>zt_deny,</group>
+  </rule>
+  <rule id="100108" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="http_status">^403$</field>
+    <field name="authz_reason">^restricted_resource$</field>
+    <description>NGINX ZT gateway: attempt to reach restricted DB/SSH resource $(uri) by $(user)</description>
+    <group>zt_deny,</group>
+  </rule>
+  <rule id="100109" level="9">
+    <decoded_as>json</decoded_as>
+    <field name="http_status">^403$</field>
+    <field name="authz_reason">^role_not_permitted$</field>
+    <description>NGINX ZT gateway: $(user) ($(roles)) tried $(uri) outside their role - privilege escalation attempt</description>
+    <group>zt_deny,</group>
+  </rule>
   <rule id="100101" level="8">
     <decoded_as>json</decoded_as>
     <field name="http_status">^403$</field>
     <description>NGINX ZT gateway: request denied (HTTP 403) by auth_request gate</description>
+    <group>zt_deny,</group>
   </rule>
+
+  <!-- ===== 401: no valid identity, or step-up needed ===== -->
+  <rule id="100105" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="http_status">^401$</field>
+    <field name="authz_reason">^token_bad_signature$|^token_bad_alg$|^token_unknown_key$|^token_bad_issuer$</field>
+    <description>NGINX ZT gateway: forged or tampered token presented ($(authz_reason))</description>
+    <group>zt_authfail,</group>
+  </rule>
+  <rule id="100110" level="7">
+    <decoded_as>json</decoded_as>
+    <field name="http_status">^401$</field>
+    <field name="authz_reason">^step_up_mfa_required$</field>
+    <description>NGINX ZT gateway: step-up MFA demanded from $(user) on device $(device_id) (medium device risk)</description>
+  </rule>
+  <rule id="100103" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="http_status">^401$</field>
+    <description>NGINX ZT gateway: authentication failed (HTTP 401): $(authz_reason)</description>
+    <group>zt_authfail,</group>
+  </rule>
+
+  <!-- ===== bursts: must stay LAST, if_matched_group attaches them to
+       the zt_deny / zt_authfail rules defined above ===== -->
   <rule id="100102" level="12" frequency="5" timeframe="60">
-    <if_matched_sid>100101</if_matched_sid>
+    <if_matched_group>zt_deny</if_matched_group>
     <description>Multiple NGINX ZT gateway denials (403) within 60 seconds - possible scanning or brute force</description>
+    <group>zt_deny,</group>
   </rule>
+  <rule id="100104" level="12" frequency="5" timeframe="60">
+    <if_matched_group>zt_authfail</if_matched_group>
+    <description>Multiple failed authentications (401) within 60 seconds - possible token forgery or replay</description>
+    <group>zt_authfail,</group>
+  </rule>
+
 </group>
