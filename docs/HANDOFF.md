@@ -5,6 +5,19 @@ Saksham (Person 2 -- Device Trust, Posture & Risk Engine). This explains
 what's built, what's safe to change, what will break things if you're not
 careful, and exactly how your real services plug in.
 
+## Update, December 2026: the stubs are replaced
+
+Keycloak, authorization-api, OPA, device-registry and risk-engine are now
+real services (built on the teammates' behalf, following the rules below).
+The integration gap described further down was settled with option 1:
+authorization-api reads roles from the JWT and asks risk-engine about the
+device itself; the gateway only forwards the request's headers. Interfaces
+are in `docs/service-contract.md`, usage in `README.md`. Khushi and Saksham:
+these are yours to review and change. Open a PR against them like any
+other change.
+
+The sections below are kept as written for the history.
+
 ## Getting the code without touching my working copy
 
 Don't push directly to `master` -- clone it and work on your own branch,
